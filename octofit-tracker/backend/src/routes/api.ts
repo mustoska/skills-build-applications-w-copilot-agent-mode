@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { createActivity, createTeam, getIndividualLeaderboard, getLeaderboard, getUserProfile, listActivities, listTeams, listUsers, suggestWorkouts, updateTeamMembership, updateUserProfile } from '../services/octofitService.js';
+import { createActivity, createTeam, createUser, getIndividualLeaderboard, getLeaderboard, getUserProfile, listActivities, listTeams, listUsers, suggestWorkouts, updateTeamMembership, updateUserProfile } from '../services/octofitService.js';
 
 export const apiRouter = Router();
 
@@ -25,6 +25,9 @@ apiRouter.get('/activities', async (_request, response, next) => {
 });
 apiRouter.get('/users', async (_request, response, next) => {
   try { response.json({ users: await listUsers() }); } catch (error) { next(error); }
+});
+apiRouter.post('/users', async (request, response, next) => {
+  try { response.status(201).json({ user: await createUser(request.body) }); } catch (error) { next(error); }
 });
 apiRouter.get('/users/:userId', async (request, response, next) => {
   try { response.json(await getUserProfile(request.params.userId)); } catch (error) { next(error); }

@@ -28,6 +28,19 @@ async function createUserAndTeam(name: string, email: string, mascot: string, te
 }
 
 describe('OctoFit API contract', () => {
+  it('creates users and rejects duplicate emails', async () => {
+    const team = await Team.create({ name: 'Octocats', mascot: 'Mona', members: [] });
+    const invalid = await request(app).post('/api/users').send({ name: 'M', email: 'invalid', role: 'student', fitnessGoal: 'x' });
+    expect(invalid.status).toBeGreaterThanOrEqual(400);
+
+    const created = await request(app).post('/api/users').send({ name: 'Mona', email: 'MONA@EXAMPLE.COM', role: 'student', fitnessGoal: 'endurance', teamId: team._id.toString() });
+    expect(created.status).toBe(201);
+    expect(created.body.user).toMatchObject({ name: 'Mona', email: 'mona@example.com', role: 'student', fitnessGoal: 'endurance' });
+    expect((await Team.findById(team._id))?.members.map((id) => id.toString())).toContain(created.body.user._id);
+
+    const duplicate = await request(app).post('/api/users').send({ name: 'Mona Again', email: 'mona@example.com', role: 'student', fitnessGoal: 'strength' });
+    expect(duplicate.status).toBe(409);
+  });
   it('creates and lists valid activities while rejecting invalid input', async () => {
     const { user, team } = await createUserAndTeam('Mona', 'mona@example.com', 'Mona');
     const invalid = await request(app).post('/api/activities').send({});

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App.js';
@@ -31,6 +31,30 @@ describe('OctoFit presentation contract', () => {
       if (/\/api\/workouts\/suggestions\/mona(%40|@)example\.com$/.test(url)) return new Response(JSON.stringify({ suggestions: [{ title: 'Intervals', reason: 'Build endurance' }] }), { status: 200 });
       return new Response(JSON.stringify({ message: 'Not found' }), { status: 404 });
     }));
+  });
+
+  it('creates a new profile through the profile form', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/users' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        expect(body).toMatchObject({ name: 'Riley', email: 'riley@example.com', role: 'student', fitnessGoal: 'general fitness' });
+        return new Response(JSON.stringify({ user: { _id: '507f1f77bcf86cd799439011', name: 'Riley', email: 'riley@example.com', role: 'student', fitnessGoal: 'general fitness' } }), { status: 201 });
+      }
+      if (url === '/api/users') return new Response(JSON.stringify({ users: [{ _id: '507f1f77bcf86cd799439011', name: 'Riley', email: 'riley@example.com', role: 'student', fitnessGoal: 'general fitness' }] }), { status: 200 });
+      if (url === '/api/users/507f1f77bcf86cd799439011') return new Response(JSON.stringify({ user: { _id: '507f1f77bcf86cd799439011', name: 'Riley', email: 'riley@example.com', role: 'student', fitnessGoal: 'general fitness' }, stats: { totalActivities: 0, totalMinutes: 0, totalPoints: 0, byType: [] }, recentActivities: [] }), { status: 200 });
+      if (url === '/api/teams') return new Response(JSON.stringify({ teams: [] }), { status: 200 });
+      return new Response(JSON.stringify({ message: 'Not found' }), { status: 404 });
+    }));
+
+    renderRoute('/profile');
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Create profile' })).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Riley' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'riley@example.com' } });
+    fireEvent.change(screen.getByLabelText('Fitness goal'), { target: { value: 'general fitness' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create profile' }));
+
+    await waitFor(() => expect(screen.getByText('Profile created.')).toBeInTheDocument());
   });
 
   it('renders activity data from the API', async () => {

@@ -76,6 +76,35 @@ export async function getUserProfile(userId: string) {
   };
 }
 
+export async function createUser(input: unknown) {
+  if (!isRecord(input)) throw clientError('User details are required');
+  const { name, email, role = 'student', fitnessGoal, teamId } = input;
+  if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 80) throw clientError('Name must be between 2 and 80 characters');
+  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw clientError('A valid email is required');
+  if (role !== 'student' && role !== 'gym_teacher') throw clientError('Role must be student or gym_teacher');
+  if (typeof fitnessGoal !== 'string' || fitnessGoal.trim().length < 2 || fitnessGoal.trim().length > 100) throw clientError('Fitness goal must be between 2 and 100 characters');
+
+  const normalizedEmail = email.trim().toLowerCase();
+  if (await User.exists({ email: normalizedEmail })) throw clientError('A user with this email already exists', 409);
+
+  let team: InstanceType<typeof Team> | null = null;
+  if (teamId !== undefined) {
+    if (!isObjectId(teamId)) throw clientError('A valid teamId is required');
+    team = await Team.findById(teamId);
+    if (!team) throw clientError('Team not found', 404);
+  }
+
+  const user = await User.create({
+    name: name.trim(),
+    email: normalizedEmail,
+    role,
+    fitnessGoal: fitnessGoal.trim(),
+    ...(team ? { team: team._id } : {}),
+  });
+  if (team) await Team.updateOne({ _id: team._id }, { $addToSet: { members: user._id } });
+  return user;
+}
+
 export async function updateUserProfile(userId: string, input: unknown) {
   if (!isObjectId(userId)) throw clientError('A valid userId is required');
   if (!isRecord(input)) throw clientError('Profile details are required');

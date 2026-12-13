@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { patchJson } from '../api/client.js';
+import { patchJson, postJson } from '../api/client.js';
 import { useApiResource } from '../api/useApiResource.js';
 
 type User = { _id: string; name: string; email: string; role: 'student' | 'gym_teacher'; fitnessGoal: string };
@@ -58,12 +58,48 @@ function ProfileDetails({ userId }: { userId: string }) {
 
 export default function UserProfile() {
   const users = useApiResource<{ users: User[] }>('/api/users');
+  const teams = useApiResource<{ teams: { _id: string; name: string }[] }>('/api/teams');
   const [selectedId, setSelectedId] = useState('');
+  const [createError, setCreateError] = useState('');
+  const [createMessage, setCreateMessage] = useState('');
   const userList = users.data?.users ?? [];
   const activeId = selectedId || userList[0]?._id || '';
 
+  async function createProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    setCreateError('');
+    setCreateMessage('');
+    try {
+      const teamId = formData.get('teamId');
+      const response = await postJson<{ user: User }>('/api/users', {
+        name: formData.get('name'),
+        email: formData.get('email'),
+        role: formData.get('role'),
+        fitnessGoal: formData.get('fitnessGoal'),
+        ...(teamId ? { teamId } : {}),
+      });
+      form.reset();
+      setSelectedId(response.user._id);
+      setCreateMessage('Profile created.');
+      users.reload();
+    } catch (cause) {
+      setCreateError(cause instanceof Error ? cause.message : 'Unable to create profile');
+    }
+  }
+
   return <section>
     <div className="mb-4"><h2 className="h4">User profile</h2><p className="text-secondary mb-0">Review and update a student or gym teacher profile.</p></div>
+    <form className="row g-3 align-items-end border rounded p-3 mb-4" onSubmit={createProfile}>
+      <div className="col-12"><h3 className="h5 mb-0">Create profile</h3></div>
+      <div className="col-md-6"><label className="form-label" htmlFor="create-name">Name</label><input className="form-control" id="create-name" name="name" minLength={2} maxLength={80} required /></div>
+      <div className="col-md-6"><label className="form-label" htmlFor="create-email">Email</label><input className="form-control" id="create-email" name="email" type="email" required /></div>
+      <div className="col-md-4"><label className="form-label" htmlFor="create-role">Role</label><select className="form-select" id="create-role" name="role"><option value="student">Student</option><option value="gym_teacher">Gym teacher</option></select></div>
+      <div className="col-md-4"><label className="form-label" htmlFor="create-goal">Fitness goal</label><input className="form-control" id="create-goal" name="fitnessGoal" minLength={2} maxLength={100} required /></div>
+      <div className="col-md-4"><label className="form-label" htmlFor="create-team">Team</label><select className="form-select" id="create-team" name="teamId"><option value="">No team</option>{teams.data?.teams.map((team) => <option key={team._id} value={team._id}>{team.name}</option>)}</select></div>
+      <div className="col-12 d-flex align-items-center gap-3"><button className="btn btn-primary" type="submit">Create profile</button>{createMessage && <span className="text-success" role="status">{createMessage}</span>}{createError && <span className="text-danger" role="alert">{createError}</span>}</div>
+    </form>
     {users.loading && <p role="status">Loading profiles...</p>}
     {users.error && <p role="alert">Unable to load profiles: {users.error}</p>}
     {!users.loading && !users.error && userList.length === 0 && <p>No profiles are available.</p>}
